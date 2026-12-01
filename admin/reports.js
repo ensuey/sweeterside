@@ -17,6 +17,11 @@ const ACTION = {
   staff_change: 'Staff changed', staff_pin_change: 'PIN changed', settings_change: 'Settings changed',
   order_cancel: 'Online order cancelled',
   credit_account: 'Utang list changed', credit_collect: 'Utang paid back', credit_collection_delete: 'Utang payment deleted',
+  stock_add: 'Stock added', stock_count: 'Stock take', stock_off: 'Stopped counting stock',
+  ingredient_change: 'Ingredient in / out', order_delete: 'Order deleted',
+  payment_correct: 'Payment fixed', payment_delete: 'Payment deleted',
+  cash_move_correct: 'Cash in / out fixed', cash_move_delete: 'Cash in / out deleted',
+  someone_paid: 'Payer payment confirmed', someone_not_paid: 'Payer payment not received',
 };
 
 /* ---------------------------- dates (Manila) ---------------------------- */
@@ -231,7 +236,20 @@ function auditDetail(e) {
   if (e.action === 'settings_change') return d.receipt ? 'Receipt settings' : 'POS settings';
   if (e.action === 'credit_account') return `Customer ${d.account_id}: ${d.created ? 'added' : (d.changed || []).join(', ')}`;
   if (e.action === 'credit_collect' || e.action === 'credit_collection_delete') return `Customer ${d.account_id}, ${METHOD[d.method] || d.method}`;
+  if (e.action.startsWith('stock_')) return stockDetail(e.action, d);
+  if (e.action === 'ingredient_change') return `${d.ingredient}: ${d.in_stock ? 'in stock' : 'out'}`;
   return '';
+}
+
+/** 'Ube Cheese Pandesal (Ube): +12, 3 → 15 left'. Older entries may lack a field. */
+function stockDetail(action, d) {
+  const item = `${d.item || `Item ${d.item_id}`}${d.flavor ? ` (${d.flavor})` : ''}`;
+  const left = d.left_after === null || d.left_after === undefined ? ''
+    : `, ${d.left_before === null || d.left_before === undefined ? '' : `${d.left_before} → `}${d.left_after} left`;
+  if (action === 'stock_add') return `${item}: +${d.qty}${left}`;
+  if (action === 'stock_off') return `${item}: no longer counted`;
+  if (d.flavors) return `${item}: counted ${d.flavors.map((f) => `${f.qty} ${f.flavor}`).join(', ')}${left}`;
+  return `${item}: counted ${d.qty}${left}`;
 }
 
 async function loadAudit() {
