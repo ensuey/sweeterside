@@ -190,3 +190,16 @@ test('reports and the audit log are for the owner only', async () => {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('the audit log page names every action and says what stock changed', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'admin', 'reports.js'), 'utf8');
+  const labels = src.slice(src.indexOf('const ACTION = {'), src.indexOf('};', src.indexOf('const ACTION = {')));
+  for (const a of require('../server/audit').ACTIONS) assert.ok(labels.includes(` ${a}: '`), a);
+  const fn = src.match(/function stockDetail[\s\S]*?\r?\n}\r?\n/)[0];
+  const stockDetail = new Function(`${fn}; return stockDetail;`)();
+  assert.strictEqual(stockDetail('stock_add', { item: 'Pandesal', flavor: 'Ube', qty: 12, left_before: 3, left_after: 15 }), 'Pandesal (Ube): +12, 3 → 15 left');
+  assert.strictEqual(stockDetail('stock_count', { item: 'Pandesal', qty: 20, left_before: null, left_after: 20 }), 'Pandesal: counted 20, 20 left');
+  assert.strictEqual(stockDetail('stock_count', { item: 'Pandesal', flavors: [{ flavor: 'Ube', qty: 4 }, { flavor: 'Cheese', qty: 6 }], left_before: 2, left_after: 10 }),
+    'Pandesal: counted 4 Ube, 6 Cheese, 2 → 10 left');
+  assert.strictEqual(stockDetail('stock_off', { item: 'Pandesal' }), 'Pandesal: no longer counted');
+});
